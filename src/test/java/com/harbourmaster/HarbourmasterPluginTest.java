@@ -904,7 +904,7 @@ public class HarbourmasterPluginTest {
         plugin.onGameTick(new GameTick());
         assertFalse(plugin.shouldUnloadCargo());
         assertTrue(plugin.getSnapshot().dock.hasAcceptance());
-        assertEquals(DockGuidance.CHECK_BOARD, plugin.getDockGuidance());
+        assertEquals(DockGuidance.ACCEPT_OFFERS, plugin.getDockGuidance());
     }
 
     @Test
@@ -948,6 +948,14 @@ public class HarbourmasterPluginTest {
         plugin.onGameTick(new GameTick());
         publishPlan();
 
+        assertEquals(DockGuidance.BOARD_TO_FETCH, plugin.getDockGuidance());
+
+        varbits.put(TaskVarbits.IDS[0], 0);
+        varbits.put(TaskVarbits.DELIVERED[1], 1);
+        plugin.onGameTick(new GameTick());
+        publishPlan();
+
+        assertEquals(1, plugin.getSnapshot().freeSlots);
         assertEquals(DockGuidance.BOARD_TO_FETCH, plugin.getDockGuidance());
     }
 

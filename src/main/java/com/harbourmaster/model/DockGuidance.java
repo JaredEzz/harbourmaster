@@ -17,7 +17,8 @@ public enum DockGuidance {
             true),
     LEAVE_TO_CHECK_BOARD(
             Target.GANGPLANK, "Go ashore to check offers", "Open the noticeboard before continuing", false),
-    CHECK_BOARD(Target.NOTICEBOARD, "Check the noticeboard", "Accept the highlighted courier offers", false),
+    CHECK_BOARD(Target.NOTICEBOARD, "Check the noticeboard", "Review available courier tasks", false),
+    ACCEPT_OFFERS(Target.NOTICEBOARD, "Accept recommended tasks", "Use the highlighted noticeboard offers", false),
     LEAVE_TO_PICKUP(Target.GANGPLANK, "Go ashore to collect cargo", "Use the ledger to collect task cargo", false),
     PICKUP(Target.LEDGER, "Collect task cargo", "Use the ledger, then deposit cargo aboard", false),
     BOARD_TO_SAIL(Target.GANGPLANK, "Board to sail", "Continue along the route to the next port", false);
@@ -65,11 +66,14 @@ public enum DockGuidance {
         if (state.dock.claimRewards) {
             return aboard ? LEAVE_TO_CLAIM : CLAIM_REWARDS;
         }
-        if (checkNoticeboard || state.dock.hasAcceptance()) {
-            return aboard ? LEAVE_TO_CHECK_BOARD : CHECK_BOARD;
-        }
         if (state.dock.hasUnload()) {
             return aboard ? TAKE_DELIVERY_CARGO : BOARD_TO_FETCH;
+        }
+        if (state.dock.hasAcceptance()) {
+            return aboard ? LEAVE_TO_CHECK_BOARD : ACCEPT_OFFERS;
+        }
+        if (checkNoticeboard) {
+            return aboard ? LEAVE_TO_CHECK_BOARD : CHECK_BOARD;
         }
         if (state.dock.actions.stream().anyMatch(event -> event.action == RouteEvent.Action.PICKUP)) {
             return aboard ? LEAVE_TO_PICKUP : PICKUP;
