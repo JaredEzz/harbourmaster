@@ -35,6 +35,13 @@ public class CharterMenuSwapperTest {
     }
 
     @Test
+    public void prioritizesMatchingHyphenatedCharterToDestinationOverGenericCharter() {
+        String[] options = {"Trade", "Charter", "Charter-to Prifddinas", "Talk-to"};
+        String[] targets = {"Trader Crewmember", "Trader Crewmember", "Trader Crewmember", "Trader Crewmember"};
+        assertEquals(2, CharterMenuSwapper.selectSwapIndex(options, targets, Port.PRIFDDINAS));
+    }
+
+    @Test
     public void prioritizesMatchingCharterToDestinationOverGenericCharter() {
         String[] options = {"Trade", "Charter", "Charter to Aldarin", "Talk-to"};
         String[] targets = {"Trader Crewmember", "Trader Crewmember", "Trader Crewmember", "Trader Crewmember"};
@@ -43,20 +50,36 @@ public class CharterMenuSwapperTest {
 
     @Test
     public void fallsBackToGenericCharterWhenDirectOptionDoesNotMatchStep() {
-        String[] options = {"Trade", "Charter", "Charter to Brimhaven", "Talk-to"};
+        String[] options = {"Trade", "Charter", "Charter-to Brimhaven", "Talk-to"};
         String[] targets = {"Trader Crewmember", "Trader Crewmember", "Trader Crewmember", "Trader Crewmember"};
         assertEquals(1, CharterMenuSwapper.selectSwapIndex(options, targets, Port.ALDARIN));
     }
 
     @Test
+    public void skipsDeprioritizedEntries() {
+        String[] options = {"Trade", "Charter", "Charter-to Prifddinas", "Walk here"};
+        String[] targets = {"Trader Crewmember", "Trader Crewmember", "Trader Crewmember", ""};
+        assertEquals(
+                1,
+                CharterMenuSwapper.selectSwapIndex(
+                        options, targets, new boolean[] {false, false, true, false}, Port.PRIFDDINAS));
+        assertEquals(
+                -1,
+                CharterMenuSwapper.selectSwapIndex(
+                        options, targets, new boolean[] {true, true, true, false}, Port.PRIFDDINAS));
+    }
+
+    @Test
     public void matchesPandemoniumWithOrWithoutLeadingThe() {
+        assertTrue(CharterMenuSwapper.matchesCharterDestination("Charter-to Pandemonium", Port.PANDEMONIUM));
+        assertTrue(CharterMenuSwapper.matchesCharterDestination("Charter-to The Pandemonium", Port.PANDEMONIUM));
         assertTrue(CharterMenuSwapper.matchesCharterDestination("Charter to Pandemonium", Port.PANDEMONIUM));
         assertTrue(CharterMenuSwapper.matchesCharterDestination("Charter to The Pandemonium", Port.PANDEMONIUM));
     }
 
     @Test
     public void ignoresNonTraderCrewmemberEntries() {
-        String[] options = {"Charter to Aldarin", "Charter"};
+        String[] options = {"Charter-to Aldarin", "Charter"};
         String[] targets = {"Shopkeeper", "Shopkeeper"};
         assertEquals(-1, CharterMenuSwapper.selectSwapIndex(options, targets, Port.ALDARIN));
     }

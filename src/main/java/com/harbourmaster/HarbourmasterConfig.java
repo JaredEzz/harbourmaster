@@ -305,11 +305,11 @@ public interface HarbourmasterConfig extends Config {
             keyName = "swapCharterMenu",
             name = "Swap charter menu option",
             description =
-                    "Prioritise a matching \"Charter to <port>\" option, or \"Charter\", as left-click on Trader Crewmembers when the route recommends chartering.",
+                    "Prioritise a matching \"Charter-to <port>\" option, or \"Charter\", as left-click on Trader Crewmembers when the route recommends chartering.",
             section = travel,
             position = 13)
     default boolean swapCharterMenu() {
-        return true;
+        return false;
     }
 
     @ConfigSection(name = "Dock", description = "Dock settings", position = 3)

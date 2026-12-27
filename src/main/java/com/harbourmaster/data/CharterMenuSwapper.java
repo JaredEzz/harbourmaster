@@ -7,7 +7,8 @@ import java.util.Locale;
 import net.runelite.client.util.Text;
 
 public final class CharterMenuSwapper {
-    private static final String CHARTER_PREFIX = "charter to ";
+    private static final String CHARTER_HYPHEN_PREFIX = "charter-to ";
+    private static final String CHARTER_SPACE_PREFIX = "charter to ";
     private static final String TRADER_CREWMEMBER = "trader crewmember";
 
     private CharterMenuSwapper() {}
@@ -16,11 +17,11 @@ public final class CharterMenuSwapper {
         if (step == null || step.kind != TravelStep.Kind.CHARTER || step.instruction == null) {
             return null;
         }
-        String instruction = step.instruction.trim();
-        if (!instruction.toLowerCase(Locale.ENGLISH).startsWith(CHARTER_PREFIX)) {
+        String rest = stripCharterPrefix(step.instruction.trim());
+        if (rest == null) {
             return null;
         }
-        String name = normalizePortName(instruction.substring(CHARTER_PREFIX.length()));
+        String name = normalizePortName(rest);
         for (Port port : Port.values()) {
             if (normalizePortName(port.name).equals(name)) {
                 return port;
@@ -41,12 +42,12 @@ public final class CharterMenuSwapper {
         if (rawOption == null || destination == null) {
             return false;
         }
-        String stripped = Text.removeTags(rawOption).trim().toLowerCase(Locale.ENGLISH);
-        if (!stripped.startsWith(CHARTER_PREFIX)) {
+        String stripped = Text.removeTags(rawOption).trim();
+        String rest = stripCharterPrefix(stripped);
+        if (rest == null) {
             return false;
         }
-        return normalizePortName(stripped.substring(CHARTER_PREFIX.length()))
-                .equals(normalizePortName(destination.name));
+        return normalizePortName(rest).equals(normalizePortName(destination.name));
     }
 
     public static boolean isGenericCharterOption(String rawOption) {
@@ -68,21 +69,29 @@ public final class CharterMenuSwapper {
         if (stripped.length() > 2 && stripped.charAt(1) == ':') {
             stripped = stripped.substring(2).trim();
         }
-        String lower = stripped.toLowerCase(Locale.ENGLISH);
-        if (lower.startsWith(CHARTER_PREFIX)) {
-            stripped = stripped.substring(CHARTER_PREFIX.length()).trim();
+        String rest = stripCharterPrefix(stripped);
+        if (rest != null) {
+            stripped = rest.trim();
         }
         return normalizePortName(stripped).equals(normalizePortName(destination.name));
     }
 
-    // Prioritises a matching "Charter to <port>" option over generic "Charter".
+    // Prioritises a matching "Charter-to <port>" (or "Charter to <port>") option over generic "Charter".
     public static int selectSwapIndex(String[] options, String[] targets, Port destination) {
-        if (options == null || targets == null || destination == null || options.length != targets.length) {
+        return selectSwapIndex(options, targets, null, destination);
+    }
+
+    public static int selectSwapIndex(String[] options, String[] targets, boolean[] deprioritized, Port destination) {
+        if (options == null
+                || targets == null
+                || destination == null
+                || options.length != targets.length
+                || (deprioritized != null && deprioritized.length != options.length)) {
             return -1;
         }
         int genericCharterIndex = -1;
         for (int index = options.length - 1; index >= 0; index--) {
-            if (!isTraderCrewmember(targets[index])) {
+            if ((deprioritized != null && deprioritized[index]) || !isTraderCrewmember(targets[index])) {
                 continue;
             }
             if (matchesCharterDestination(options[index], destination)) {
@@ -93,6 +102,17 @@ public final class CharterMenuSwapper {
             }
         }
         return genericCharterIndex;
+    }
+
+    private static String stripCharterPrefix(String text) {
+        String lower = text.toLowerCase(Locale.ENGLISH);
+        if (lower.startsWith(CHARTER_HYPHEN_PREFIX)) {
+            return text.substring(CHARTER_HYPHEN_PREFIX.length());
+        }
+        if (lower.startsWith(CHARTER_SPACE_PREFIX)) {
+            return text.substring(CHARTER_SPACE_PREFIX.length());
+        }
+        return null;
     }
 
     /** Moves the element at {@code index} to the last slot (left-click in RuneLite's menu array). */
