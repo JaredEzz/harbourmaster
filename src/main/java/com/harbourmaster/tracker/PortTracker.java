@@ -20,8 +20,11 @@ import net.runelite.api.gameval.VarbitID;
 
 public final class PortTracker {
     private static final int DOCK_APPROACH_DISTANCE = 5;
+    // The outermost dock buoy is 26 tiles from the Summer Shore navigation point.
+    private static final int MAX_BUOY_DISTANCE = 26;
     private final Set<TileObject> objects = new HashSet<>();
     private Port dock;
+    private Port buoyPort;
     private Port associated;
     private Port start;
     private WorldPoint boatPosition;
@@ -31,6 +34,7 @@ public final class PortTracker {
     public void add(TileObject object) {
         if (Port.fromObject(object.getId()) != null
                 || CargoHoldObjects.IDS.contains(object.getId())
+                || object.getId() == ObjectID.BUOY_DOCK_DEFAULT01
                 || object.getId() == ObjectID.SAILING_GANGPLANK_PROXY) {
             objects.add(object);
         }
@@ -81,6 +85,7 @@ public final class PortTracker {
 
     public void update(Client client, Port board) {
         dock = null;
+        buoyPort = null;
         atSea = client.getVarbitValue(VarbitID.SAILING_TRANSMIT_IS_AT_SEA) != 0;
         WorldPoint location = position(client);
         updateBoatSize(client, location);
@@ -90,6 +95,7 @@ public final class PortTracker {
         boolean aboard = client.getLocalPlayer() != null
                 && !client.getLocalPlayer().getWorldView().isTopLevel();
         boatPosition = aboard && board == null ? position(client, true) : null;
+        Port approach = null;
         int closestObject = 25;
         for (TileObject object : objects) {
             Port port = Port.fromObject(object.getId());
@@ -99,6 +105,9 @@ public final class PortTracker {
             int approachDistance =
                     boatPosition == null ? Integer.MAX_VALUE : boatPosition.distanceTo(port.navigationLocation);
             if (atSea && aboard && approachDistance > DOCK_APPROACH_DISTANCE) {
+                if (approachDistance <= MAX_BUOY_DISTANCE) {
+                    approach = port;
+                }
                 continue;
             }
             int distance = approachDistance <= DOCK_APPROACH_DISTANCE
@@ -111,6 +120,8 @@ public final class PortTracker {
         }
         if (dock != null) {
             associated = dock;
+        } else if (approach != null && insideBuoys(client, approach)) {
+            buoyPort = approach;
         }
         if (board != null) {
             start = board;
@@ -133,6 +144,31 @@ public final class PortTracker {
                 associated = start;
             }
         }
+    }
+
+    private boolean insideBuoys(Client client, Port port) {
+        int west = Integer.MAX_VALUE;
+        int east = Integer.MIN_VALUE;
+        int south = Integer.MAX_VALUE;
+        int north = Integer.MIN_VALUE;
+        for (TileObject object : objects) {
+            if (object.getId() != ObjectID.BUOY_DOCK_DEFAULT01
+                    || !object.getWorldView().isTopLevel()) {
+                continue;
+            }
+            WorldPoint buoy = WorldPoint.fromLocalInstance(client, object.getLocalLocation());
+            if (buoy.distanceTo(port.navigationLocation) > MAX_BUOY_DISTANCE) {
+                continue;
+            }
+            west = Math.min(west, buoy.getX());
+            east = Math.max(east, buoy.getX());
+            south = Math.min(south, buoy.getY());
+            north = Math.max(north, buoy.getY());
+        }
+        return boatPosition.getX() > west
+                && boatPosition.getX() < east
+                && boatPosition.getY() > south
+                && boatPosition.getY() < north;
     }
 
     private void updateBoatSize(Client client, WorldPoint location) {
@@ -196,6 +232,7 @@ public final class PortTracker {
     public void clear() {
         objects.clear();
         dock = null;
+        buoyPort = null;
         associated = null;
         start = null;
         boatPosition = null;
@@ -209,6 +246,10 @@ public final class PortTracker {
 
     public Port getDock() {
         return dock;
+    }
+
+    public Port getBuoyPort() {
+        return buoyPort;
     }
 
     public boolean isAtSea() {

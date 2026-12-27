@@ -31,9 +31,13 @@ public final class CargoTracker {
     }
 
     private Destination carriedDestination(Client client, Map<Integer, Destination> destinations) {
+        return destinations.get(carriedItemId(client));
+    }
+
+    public int carriedItemId(Client client) {
         ItemContainer equipment = client.getItemContainer(InventoryID.WORN);
         Item carried = equipment == null ? null : equipment.getItem(EquipmentInventorySlot.WEAPON.getSlotIdx());
-        return carried == null ? null : destinations.get(carried.getId());
+        return carried == null ? -1 : carried.getId();
     }
 
     public Map<Integer, Destination> destinations(List<ActiveTask> tasks, Port dock) {

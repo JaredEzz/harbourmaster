@@ -17,6 +17,7 @@ import com.harbourmaster.model.DockChecklist;
 import com.harbourmaster.model.DockGuidance;
 import com.harbourmaster.model.HarbourmasterSnapshot;
 import com.harbourmaster.model.Port;
+import com.harbourmaster.model.RouteEvent;
 import com.harbourmaster.model.RoutePlan;
 import com.harbourmaster.model.TravelContext;
 import com.harbourmaster.model.TravelStep;
@@ -397,12 +398,11 @@ public class HarbourmasterPlugin extends Plugin {
         if (noticeboard.isDetailsOpen() || noticeboard.isOpeningDetails()) {
             return;
         }
-        Map<Integer, CargoTracker.Destination> destinations = cargo.destinations(held, ports.getDock());
-        boolean depositCargo = cargo.needsDeposit(client, destinations, ports.getDock());
         int level = client.getRealSkillLevel(Skill.SAILING);
         int capacity = Math.min(5, 1 + client.getVarbitValue(VarbitID.PORT_TASK_EXTRA_SLOTS_UNLOCKED));
         int freeSlots = Math.max(0, capacity - activeTasks.occupiedSlots(client::getVarbitValue));
         Map<Port, List<CourierTask>> observedOffers = offerCycles.offers();
+        Port buoyPort = ports.getBuoyPort();
         List<Object> inputs = Arrays.asList(
                 held,
                 noticeboard.getOffers(),
@@ -411,10 +411,11 @@ public class HarbourmasterPlugin extends Plugin {
                 planStart,
                 ports.getBoatPosition(),
                 ports.getDock(),
+                buoyPort,
                 routeBoatSize,
                 level,
                 freeSlots,
-                depositCargo,
+                cargo.carriedItemId(client),
                 config.enableOptimizer(),
                 config.rankOffers(),
                 completedTasks,
@@ -439,14 +440,22 @@ public class HarbourmasterPlugin extends Plugin {
             route = RoutePlan.unavailable("Route optimiser disabled");
             courierPlan = null;
         }
+        Port dock = ports.getDock();
+        if (dock == null
+                && buoyPort != null
+                && route.nextActions().stream()
+                        .anyMatch(event -> event.port == buoyPort && event.action == RouteEvent.Action.DELIVER)) {
+            dock = buoyPort;
+        }
+        Map<Integer, CargoTracker.Destination> destinations = cargo.destinations(held, dock);
         snapshot = new HarbourmasterSnapshot(
                 true,
                 route,
                 noticeboard.isOpen(),
                 freeSlots,
-                DockChecklist.at(ports.getDock(), held),
+                DockChecklist.at(dock, held),
                 destinations,
-                depositCargo,
+                cargo.needsDeposit(client, destinations, dock),
                 courierPlan);
     }
 

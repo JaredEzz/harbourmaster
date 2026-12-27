@@ -57,6 +57,7 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
@@ -395,6 +396,36 @@ public class HarbourmasterPluginTest {
         assertNull(plugin.getSnapshot().currentLeg);
         assertTrue(plugin.getSnapshot().dock.hasUnload());
         assertEquals(DockGuidance.DELIVER, plugin.getDockGuidance());
+    }
+
+    @Test
+    public void enteringPrifddinasBuoysPromptsDeliveryWhileStillAtSea()
+            throws ReflectiveOperationException, InterruptedException {
+        aboard = true;
+        CourierTask delivery = courier(1, A, Port.PRIFDDINAS, 1000);
+        PortTaskCatalog catalog = (PortTaskCatalog) field(plugin, "catalog").get(plugin);
+        field(catalog, "byId").set(catalog, Map.of(delivery.id, delivery));
+        varbits.put(TaskVarbits.IDS[0], delivery.id);
+        varbits.put(TaskVarbits.TAKEN[0], delivery.quantity);
+        varbits.put(VarbitID.SAILING_TRANSMIT_IS_AT_SEA, 1);
+        dock(Port.PRIFDDINAS);
+        addDockObject(ObjectID.BUOY_DOCK_DEFAULT01, new WorldPoint(2141, 3325, 0));
+        addDockObject(ObjectID.BUOY_DOCK_DEFAULT01, new WorldPoint(2165, 3307, 0));
+
+        location = new WorldPoint(2158, 3306, 0);
+        plugin.onGameTick(new GameTick());
+        publishPlan();
+        assertTrue(plugin.getSnapshot().sailingNext());
+        assertEquals(DockGuidance.NONE, plugin.getDockGuidance());
+
+        location = new WorldPoint(2158, 3311, 0);
+        plugin.onGameTick(new GameTick());
+        assertEquals(DockGuidance.TAKE_DELIVERY_CARGO, plugin.getDockGuidance());
+        assertFalse(plugin.getSnapshot().sailingNext());
+
+        carried = new Item(delivery.itemId, 1);
+        plugin.onGameTick(new GameTick());
+        assertEquals(DockGuidance.LEAVE_TO_DELIVER, plugin.getDockGuidance());
     }
 
     @Test
@@ -1281,14 +1312,21 @@ public class HarbourmasterPluginTest {
 
     private void dock(Port port) {
         location = port.navigationLocation;
+        addDockObject(port.noticeboardObject, location);
+    }
+
+    private void addDockObject(int id, WorldPoint position) {
         plugin.getPorts().add(ApiStub.of(GameObject.class, (method, arguments) -> {
             switch (method) {
                 case "getId":
-                    return port.noticeboardObject;
+                    return id;
                 case "getWorldView":
                     return world;
                 case "getLocalLocation":
-                    return new LocalPoint(64, 64, WorldView.TOPLEVEL);
+                    return new LocalPoint(
+                            64 + (position.getX() - location.getX()) * 128,
+                            64 + (position.getY() - location.getY()) * 128,
+                            WorldView.TOPLEVEL);
                 default:
                     throw new AssertionError(method);
             }
