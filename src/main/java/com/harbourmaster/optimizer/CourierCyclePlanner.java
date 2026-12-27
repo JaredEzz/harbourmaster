@@ -85,11 +85,12 @@ public final class CourierCyclePlanner {
                     }
                     // A partial bundle can still grow. It only has to beat the last
                     // frontier entry, while a final bundle must beat the overall best.
-                    double minimumRate = size == maximumOffers
-                            ? best.experiencePerHour
-                            : expanded.size() == BUNDLE_SEARCH_WIDTH
-                                    ? expanded.get(BUNDLE_SEARCH_WIDTH - 1).experiencePerHour
-                                    : 0;
+                    double minimumRate = 0;
+                    if (size == maximumOffers) {
+                        minimumRate = best.experiencePerHour;
+                    } else if (expanded.size() == BUNDLE_SEARCH_WIDTH) {
+                        minimumRate = expanded.get(BUNDLE_SEARCH_WIDTH - 1).experiencePerHour;
+                    }
                     double budget = timeModel.travelBudget(
                             minimumRate, partial.courierExperience + task.experience, heldEvents + 3 * size);
                     CourierPlan plan = evaluate(start, boatPosition, held, offers, freeSlots, tasksUntilReset, budget);

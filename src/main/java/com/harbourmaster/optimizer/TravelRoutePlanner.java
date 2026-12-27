@@ -20,6 +20,10 @@ import net.runelite.api.coords.WorldPoint;
 
 final class TravelRoutePlanner {
     private static final int PORT_COUNT = Port.values().length;
+    private static final int CARGO_FLAG = 1;
+    private static final int ACCEPT_FLAG = 2;
+    private static final int JOURNEY_VARIANTS = 4;
+
     private final PortGraph graph;
     private final TravelContext travel;
     private final Map<List<Port>, List<Journey>> playerRoutes = new HashMap<>();
@@ -124,9 +128,10 @@ final class TravelRoutePlanner {
         int origin = visit.player.ordinal() * PORT_COUNT + visit.boat.ordinal();
         Journey[][] routes = cachedJourneys[origin];
         if (routes == null) {
-            cachedJourneys[origin] = routes = new Journey[4 * PORT_COUNT][];
+            cachedJourneys[origin] = routes = new Journey[JOURNEY_VARIANTS * PORT_COUNT][];
         }
-        int destination = event.port.ordinal() * 4 + (accept ? 2 : 0) + (loaded ? 1 : 0);
+        int destination =
+                event.port.ordinal() * JOURNEY_VARIANTS + (accept ? ACCEPT_FLAG : 0) + (loaded ? CARGO_FLAG : 0);
         if (routes[destination] == null) {
             routes[destination] =
                     findJourneys(visit, event, loaded, initial, boatPosition).toArray(new Journey[0]);
